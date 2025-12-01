@@ -1,0 +1,316 @@
+---
+title: "Titanic Survival Analysis Report"
+author: "Statistical Data Modelling Group"
+date: "`r Sys.Date()`"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    theme: flatly
+    highlight: tango
+    code_folding: show
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = TRUE,
+  message = FALSE,
+  warning = FALSE,
+  fig.width = 10,
+  fig.height = 6
+)
+
+# Set seed for reproducibility
+set.seed(1023)
+```
+
+# Introduction
+
+This report presents the analysis of Titanic survival data using various machine learning models. The analysis includes data preprocessing, exploratory data analysis, and predictive modeling with model comparison.
+
+# Setup
+
+```{r libraries}
+# Load required libraries
+library(tidyverse)
+library(caret)
+library(randomForest)
+library(nnet)
+library(knitr)
+library(kableExtra)
+```
+
+# Data Loading
+
+```{r load-data}
+# Load the cleaned data
+titanic <- readRDS("data/titanic_cleaned.rds")
+
+# Display data structure
+cat("Dataset Dimensions:", dim(titanic)[1], "rows,", dim(titanic)[2], "columns\n")
+glimpse(titanic)
+```
+
+# Exploratory Data Analysis
+
+## Survival Distribution
+
+```{r survival-dist}
+ggplot(titanic, aes(x = Survived, fill = Survived)) +
+  geom_bar() +
+  geom_text(stat = "count", aes(label = after_stat(count)), vjust = -0.5) +
+  scale_fill_manual(values = c("No" = "#e74c3c", "Yes" = "#2ecc71")) +
+  labs(
+    title = "Distribution of Survival",
+    x = "Survived",
+    y = "Count"
+  ) +
+  theme_minimal()
+```
+
+## Survival by Passenger Class
+
+```{r survival-class}
+ggplot(titanic, aes(x = Pclass, fill = Survived)) +
+  geom_bar(position = "fill") +
+  scale_fill_manual(values = c("No" = "#e74c3c", "Yes" = "#2ecc71")) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Survival Rate by Passenger Class",
+    x = "Passenger Class",
+    y = "Proportion"
+  ) +
+  theme_minimal()
+```
+
+## Survival by Sex
+
+```{r survival-sex}
+ggplot(titanic, aes(x = Sex, fill = Survived)) +
+  geom_bar(position = "fill") +
+  scale_fill_manual(values = c("No" = "#e74c3c", "Yes" = "#2ecc71")) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Survival Rate by Sex",
+    x = "Sex",
+    y = "Proportion"
+  ) +
+  theme_minimal()
+```
+
+## Age Distribution
+
+```{r age-dist}
+ggplot(titanic, aes(x = Age, fill = Survived)) +
+  geom_histogram(bins = 30, alpha = 0.7, position = "identity") +
+  scale_fill_manual(values = c("No" = "#e74c3c", "Yes" = "#2ecc71")) +
+  labs(
+    title = "Age Distribution by Survival",
+    x = "Age",
+    y = "Count"
+  ) +
+  theme_minimal()
+```
+
+## Survival by Age Group
+
+```{r survival-age-group}
+ggplot(titanic, aes(x = Age_Group, fill = Survived)) +
+  geom_bar(position = "fill") +
+  scale_fill_manual(values = c("No" = "#e74c3c", "Yes" = "#2ecc71")) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Survival Rate by Age Group",
+    x = "Age Group",
+    y = "Proportion"
+  ) +
+  theme_minimal()
+```
+
+## Family Size and Survival
+
+```{r family-survival}
+ggplot(titanic, aes(x = factor(Family_Size), fill = Survived)) +
+  geom_bar(position = "fill") +
+  scale_fill_manual(values = c("No" = "#e74c3c", "Yes" = "#2ecc71")) +
+  scale_y_continuous(labels = scales::percent) +
+  labs(
+    title = "Survival Rate by Family Size",
+    x = "Family Size",
+    y = "Proportion"
+  ) +
+  theme_minimal()
+```
+
+# Modeling
+
+## Data Preparation
+
+```{r model-prep}
+# Select features for modeling
+model_data <- titanic %>%
+  select(Survived, Pclass, Sex, Age, SibSp, Parch, Fare, 
+         Title, Family_Size, Age_Group) %>%
+  drop_na()
+
+cat("Modeling data dimensions:", nrow(model_data), "rows\n")
+```
+
+## Train/Test Split
+
+```{r train-test}
+set.seed(1023)
+train_index <- createDataPartition(model_data$Survived, p = 0.7, list = FALSE)
+train_data <- model_data[train_index, ]
+test_data <- model_data[-train_index, ]
+
+cat("Training set size:", nrow(train_data), "\n")
+cat("Test set size:", nrow(test_data), "\n")
+```
+
+## Cross-Validation Setup
+
+```{r cv-setup}
+ctrl <- trainControl(
+  method = "cv",
+  number = 5,
+  classProbs = TRUE,
+  summaryFunction = twoClassSummary,
+  savePredictions = "final"
+)
+```
+
+## Model Training
+
+### Logistic Regression
+
+```{r glm-model}
+set.seed(1023)
+glm_model <- train(
+  Survived ~ .,
+  data = train_data,
+  method = "glm",
+  family = "binomial",
+  trControl = ctrl,
+  metric = "ROC"
+)
+
+print(glm_model)
+```
+
+### Random Forest
+
+```{r rf-model}
+set.seed(1023)
+rf_model <- train(
+  Survived ~ .,
+  data = train_data,
+  method = "rf",
+  trControl = ctrl,
+  metric = "ROC",
+  tuneLength = 3
+)
+
+print(rf_model)
+```
+
+### Neural Network
+
+```{r nnet-model}
+set.seed(1023)
+nnet_model <- train(
+  Survived ~ .,
+  data = train_data,
+  method = "nnet",
+  trControl = ctrl,
+  metric = "ROC",
+  tuneLength = 3,
+  trace = FALSE,
+  MaxNWts = 1000
+)
+
+print(nnet_model)
+```
+
+# Model Comparison
+
+## Cross-Validation Results
+
+```{r cv-comparison}
+cv_results <- resamples(list(
+  GLM = glm_model,
+  RandomForest = rf_model,
+  NeuralNet = nnet_model
+))
+
+summary(cv_results)
+```
+
+## CV Results Visualization
+
+```{r cv-viz}
+dotplot(cv_results, metric = "ROC")
+```
+
+## Test Set Performance
+
+```{r test-performance}
+# Function to calculate metrics
+calculate_metrics <- function(model, test_data, model_name) {
+  predictions <- predict(model, newdata = test_data)
+  cm <- confusionMatrix(predictions, test_data$Survived)
+  
+  tibble(
+    Model = model_name,
+    Accuracy = round(cm$overall["Accuracy"], 4),
+    Sensitivity = round(cm$byClass["Sensitivity"], 4),
+    Specificity = round(cm$byClass["Specificity"], 4),
+    Precision = round(cm$byClass["Precision"], 4),
+    F1 = round(cm$byClass["F1"], 4),
+    CV_ROC = round(max(model$results$ROC), 4)
+  )
+}
+
+# Calculate metrics for all models
+metrics <- bind_rows(
+  calculate_metrics(glm_model, test_data, "Logistic Regression"),
+  calculate_metrics(rf_model, test_data, "Random Forest"),
+  calculate_metrics(nnet_model, test_data, "Neural Network")
+)
+
+metrics %>%
+  kable(caption = "Model Performance Comparison") %>%
+  kable_styling(bootstrap_options = c("striped", "hover", "condensed"))
+```
+
+# Champion Model Selection
+
+```{r champion}
+champion_idx <- which.max(metrics$CV_ROC)
+champion_name <- metrics$Model[champion_idx]
+
+cat("Champion Model:", champion_name, "\n")
+cat("CV ROC:", metrics$CV_ROC[champion_idx], "\n")
+cat("Test Accuracy:", metrics$Accuracy[champion_idx], "\n")
+```
+
+# Conclusion
+
+The analysis compared three machine learning models for predicting Titanic survival:
+
+1. **Logistic Regression (GLM)** - A baseline model with good interpretability
+2. **Random Forest** - An ensemble method that can capture non-linear relationships
+3. **Neural Network** - A flexible model capable of learning complex patterns
+
+Based on the cross-validation ROC scores, the **`r champion_name`** model was selected as the champion model.
+
+## Key Findings
+
+- Passenger class, sex, and age are strong predictors of survival
+- Females had significantly higher survival rates
+- First-class passengers had better survival odds
+- Family size showed a non-linear relationship with survival
+
+---
+
+*Report generated on `r Sys.Date()`*

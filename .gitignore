@@ -1,0 +1,43 @@
+# R project files
+.Rhistory
+.Rdata
+.RData
+.httr-oauth
+.DS_Store
+*.Rproj.user/
+.Rproj.user/
+
+# Output files
+*.html
+*.pdf
+*.docx
+
+# Temporary files
+*~
+.~lock.*
+
+# Cache
+**/__pycache__
+*.pyc
+
+# IDE
+.vscode/
+.idea/
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Model outputs (keep in .gitignore to avoid large files)
+# models/*.rds
+
+# Packrat/renv
+packrat/
+renv/
+
+# Quarto
+/.quarto/
+
+# Compiled files
+*.o
+*.so
